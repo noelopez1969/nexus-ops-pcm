@@ -3,6 +3,17 @@
   const KEY = 'nexus_modo_vista';
   if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, 'PC');
 
+  window.activarHorizontalNexus = async function() {
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch {}
+  };
+
   function aplicarModo(modo) {
     const vp = document.querySelector('meta[name="viewport"]');
     const esChico = Math.min(window.screen.width, window.screen.height) < 1024;
@@ -14,12 +25,13 @@
       document.documentElement.style.minWidth = '';
     }
     const btn = document.getElementById('btnToggleVistaNexus');
-    if (btn) btn.innerHTML = modo === 'PC' ? '🖥️ Vista PC • Cambiar a Móvil' : '📱 Vista Móvil • Cambiar a PC';
+    if (btn) btn.innerHTML = modo === 'PC' ? '🖥️ Vista PC Horizontal • Cambiar a Móvil' : '📱 Vista Móvil • Cambiar a PC Horizontal';
   }
 
   aplicarModo(localStorage.getItem(KEY) || 'PC');
 
   window.addEventListener('DOMContentLoaded', () => {
+    const esChico = Math.min(window.screen.width, window.screen.height) < 1024;
     const btn = document.createElement('button');
     btn.id = 'btnToggleVistaNexus';
     btn.type = 'button';
@@ -36,10 +48,29 @@
     despertar();
     ['touchstart', 'pointerdown', 'scroll'].forEach(ev => window.addEventListener(ev, despertar, { passive: true }));
 
-    btn.onclick = () => {
+    // Tras terminar animacion (3.6s), intentar horizontal automatico si esta en modo PC
+    if (esChico && (localStorage.getItem(KEY) || 'PC') === 'PC') {
+      setTimeout(() => {
+        window.activarHorizontalNexus();
+        const primerToque = () => {
+          if ((localStorage.getItem(KEY) || 'PC') === 'PC' && window.innerHeight > window.innerWidth) {
+            window.activarHorizontalNexus();
+          }
+          window.removeEventListener('pointerdown', primerToque);
+        };
+        window.addEventListener('pointerdown', primerToque, { once: true });
+      }, 3600);
+    }
+
+    btn.onclick = async () => {
       const next = (localStorage.getItem(KEY) || 'PC') === 'PC' ? 'MOVIL' : 'PC';
       localStorage.setItem(KEY, next);
       aplicarModo(next);
+      if (next === 'PC') {
+        await window.activarHorizontalNexus();
+      } else {
+        try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+      }
       despertar();
     };
   });
